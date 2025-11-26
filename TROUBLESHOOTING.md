@@ -1,12 +1,8 @@
 # Troubleshooting Guide
 
-## Issue 1: "register is not defined" Error
 
-**Cause**: Static files (CSS/JS) not loading correctly
 
-**Solution**: ✅ FIXED - Updated all file paths to use absolute paths
-
-## Issue 2: Port 5000 Already in Use
+## Issue : Port 5000 Already in Use
 
 **Error Message:**
 ```
@@ -20,23 +16,13 @@ Port 5000 is in use by another program
 lsof -ti:5000 | xargs kill -9
 
 # Then restart
-cd /home/manith/Documents/oceanai_project
+# cd to project location
 ./start.sh
 ```
 
-## Issue 3: 404 Errors on Static Files
 
-**Error in browser console:**
-```
-GET http://localhost:8000/static/css/style.css 404 (File not found)
-GET http://localhost:8000/static/js/api.js 404 (File not found)
-```
 
-**Solution**: ✅ FIXED - Server now runs from `frontend/` directory
-
-**Correct URL**: http://localhost:8000/templates/login.html
-
-## Issue 4: Backend Won't Start
+## Issue : Backend Won't Start
 
 **Check if you have Gemini API key:**
 ```bash
@@ -54,7 +40,7 @@ If it shows `your-gemini-api-key-here`, you need to add your real key:
 3. Replace `your-gemini-api-key-here` with your actual key
 4. Save and restart
 
-## Issue 5: Module Not Found Errors
+## Issue : Module Not Found Errors
 
 **Error:**
 ```
@@ -68,7 +54,7 @@ source venv/bin/activate
 pip install -r requirements.txt
 ```
 
-## Issue 6: Cannot Connect to Backend
+## Issue : Cannot Connect to Backend
 
 **Check if backend is running:**
 ```bash
@@ -91,7 +77,7 @@ source venv/bin/activate
 python app.py
 ```
 
-## Issue 7: Frontend Not Loading
+## Issue : Frontend Not Loading
 
 **Check if frontend server is running:**
 ```bash
@@ -140,10 +126,10 @@ Before using the app:
 
 ## Common Issues Fixed
 
-✅ **Static file paths** - Changed from `../static/` to `/static/`  
-✅ **Navigation URLs** - Changed from `login.html` to `/templates/login.html`  
-✅ **Server directory** - Frontend now runs from `frontend/` not `frontend/templates/`  
-✅ **CORS issues** - Flask-CORS properly configured  
+ **Static file paths** - Changed from `../static/` to `/static/`  
+ **Navigation URLs** - Changed from `login.html` to `/templates/login.html`  
+ **Server directory** - Frontend now runs from `frontend/` not `frontend/templates/`  
+ **CORS issues** - Flask-CORS properly configured  
 
 ## Still Having Issues?
 
@@ -187,4 +173,4 @@ Everything working if:
 4. No errors in browser console
 5. Can click "Register here" and see register page
 
-✅ If all above are true, the app is working correctly!
+If all above are true, the app is working correctly!
