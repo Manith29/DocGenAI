@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Document Generator</title>
+    <script src="/static/js/api.js"></script>
+</head>
+<body>
+    <script>
+        // Redirect to appropriate page based on auth status
+        if (getToken()) {
+            window.location.href = '/templates/dashboard.html';
+        } else {
+            window.location.href = '/templates/login.html';
+        }
+    </script>
+</body>
+</html>

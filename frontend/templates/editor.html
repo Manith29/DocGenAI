@@ -1,0 +1,256 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Editor - AI Document Generator</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="/static/css/style.css">
+</head>
+<body>
+    <nav class="navbar navbar-dark">
+        <div class="container-fluid">
+            <span class="navbar-brand">AI Document Generator</span>
+            <div class="d-flex gap-2">
+                <button class="dark-mode-toggle" onclick="toggleDarkMode()">
+                    <span class="icon">🌙</span>
+                </button>
+                <button class="btn btn-success me-2" onclick="exportDocument()">Export Document</button>
+                <button class="btn btn-outline-light" onclick="goToDashboard()">Back to Dashboard</button>
+            </div>
+        </div>
+    </nav>
+
+    <div class="container mt-4">
+        <div class="mb-4">
+            <h2 id="projectTitle"></h2>
+            <p class="text-muted" id="projectTopic"></p>
+            <span class="badge bg-primary" id="projectType"></span>
+        </div>
+
+        <div class="mb-3">
+            <button class="btn btn-primary" onclick="generateAllContent()">Generate All Content</button>
+        </div>
+
+        <div id="sectionsContainer"></div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="/static/js/darkmode.js"></script>
+    <script src="/static/js/api.js"></script>
+    <script>
+        let currentProject = null;
+        let projectId = null;
+
+        document.addEventListener('DOMContentLoaded', () => {
+            if (!getToken()) {
+                window.location.href = '/templates/login.html';
+                return;
+            }
+
+            const urlParams = new URLSearchParams(window.location.search);
+            projectId = urlParams.get('id');
+            
+            if (!projectId) {
+                alert('No project ID provided');
+                window.location.href = 'dashboard.html';
+                return;
+            }
+
+            loadProject();
+        });
+
+        async function loadProject() {
+            try {
+                currentProject = await getProject(projectId);
+                
+                document.getElementById('projectTitle').textContent = currentProject.title;
+                document.getElementById('projectTopic').textContent = currentProject.topic;
+                document.getElementById('projectType').textContent = currentProject.doc_type.toUpperCase();
+                
+                renderSections();
+            } catch (error) {
+                alert('Error loading project: ' + error.message);
+                window.location.href = '/templates/dashboard.html';
+            }
+        }
+
+        function renderSections() {
+            const container = document.getElementById('sectionsContainer');
+            container.innerHTML = '';
+
+            currentProject.sections.forEach((section, index) => {
+                const sectionDiv = document.createElement('div');
+                sectionDiv.className = 'card section-card mb-4';
+                sectionDiv.id = `section-${section.id}`;
+                
+                sectionDiv.innerHTML = `
+                    <div class="card-body">
+                        <h4>${index + 1}. ${section.title}</h4>
+                        
+                        <div class="section-content mb-3" id="content-${section.id}">
+                            ${section.content || '<em class="text-muted">No content generated yet</em>'}
+                        </div>
+                        
+                        <div class="mb-3">
+                            <div class="input-group">
+                                <input type="number" class="form-control" id="words-${section.id}" 
+                                    placeholder="Target words" min="50" max="1000" 
+                                    value="${currentProject.doc_type === 'pptx' ? '100' : '250'}"
+                                    style="max-width: 120px;">
+                                <button class="btn btn-primary" onclick="generateSectionContent(${section.id})">
+                                    ${section.content ? 'Regenerate' : 'Generate'} Content
+                                </button>
+                            </div>
+                            <small class="text-muted">
+                                ${currentProject.doc_type === 'pptx' ? 
+                                    'Guide: 80-120 words (content will be complete, not cut off)' : 
+                                    'Guide: 200-300 words (AI will complete thoughts naturally)'}
+                            </small>
+                        </div>
+                        
+                        ${section.content ? `
+                        <div class="refinement-box">
+                            <h6>Refine Content</h6>
+                            <div class="input-group mb-3">
+                                <input type="text" class="form-control" id="refine-input-${section.id}" 
+                                    placeholder="e.g., Make it more formal, Add more details, Simplify language, Add examples">
+                                <button class="btn btn-outline-primary" onclick="refineSectionContent(${section.id})">
+                                    Refine
+                                </button>
+                            </div>
+                            
+                            <div class="feedback-buttons mb-3">
+                                <strong>Feedback:</strong>
+                                <button class="btn btn-sm btn-success" onclick="giveFeedback(${section.id}, 'like')">
+                                    👍 Like
+                                </button>
+                                <button class="btn btn-sm btn-danger" onclick="giveFeedback(${section.id}, 'dislike')">
+                                    👎 Dislike
+                                </button>
+                            </div>
+                            
+                            <div class="mb-3">
+                                <label class="form-label">Comments:</label>
+                                <textarea class="form-control" id="comment-${section.id}" rows="2" 
+                                    placeholder="Add your notes or comments..."></textarea>
+                                <button class="btn btn-sm btn-secondary mt-2" onclick="saveComment(${section.id})">
+                                    Save Comment
+                                </button>
+                            </div>
+                        </div>
+                        ` : ''}
+                    </div>
+                `;
+                
+                container.appendChild(sectionDiv);
+            });
+        }
+
+        async function generateSectionContent(sectionId) {
+            const contentDiv = document.getElementById(`content-${sectionId}`);
+            const wordsInput = document.getElementById(`words-${sectionId}`);
+            const maxWords = wordsInput ? parseInt(wordsInput.value) : null;
+            
+            contentDiv.innerHTML = '<div class="spinner"></div><p>Generating content...</p>';
+            
+            try {
+                const response = await generateContent(sectionId, maxWords);
+                contentDiv.textContent = response.content;
+                
+                const section = currentProject.sections.find(s => s.id === sectionId);
+                if (section) {
+                    section.content = response.content;
+                }
+                
+                renderSections();
+            } catch (error) {
+                contentDiv.innerHTML = `<em class="text-danger">Error: ${error.message}</em>`;
+            }
+        }
+
+        async function generateAllContent() {
+            const defaultWords = currentProject.doc_type === 'pptx' ? 80 : 200;
+            const message = `This will generate content for all sections.\n\nDefault length: ${defaultWords} words per section.\n\nContinue?`;
+            
+            if (!confirm(message)) {
+                return;
+            }
+
+            for (const section of currentProject.sections) {
+                if (!section.content) {
+                    await generateSectionContent(section.id);
+                    await new Promise(resolve => setTimeout(resolve, 1000));
+                }
+            }
+        }
+
+        async function refineSectionContent(sectionId) {
+            const input = document.getElementById(`refine-input-${sectionId}`);
+            const prompt = input.value.trim();
+            
+            if (!prompt) {
+                alert('Please enter a refinement instruction');
+                return;
+            }
+            
+            const contentDiv = document.getElementById(`content-${sectionId}`);
+            const originalContent = contentDiv.textContent;
+            contentDiv.innerHTML = '<div class="spinner"></div><p>Refining content...</p>';
+            
+            try {
+                const response = await refineSection(sectionId, prompt);
+                contentDiv.textContent = response.content;
+                
+                const section = currentProject.sections.find(s => s.id === sectionId);
+                if (section) {
+                    section.content = response.content;
+                }
+                
+                input.value = '';
+            } catch (error) {
+                contentDiv.textContent = originalContent;
+                alert('Error refining content: ' + error.message);
+            }
+        }
+
+        async function giveFeedback(sectionId, feedback) {
+            try {
+                await addFeedback(sectionId, feedback, null);
+                alert(`Feedback "${feedback}" saved successfully!`);
+            } catch (error) {
+                alert('Error saving feedback: ' + error.message);
+            }
+        }
+
+        async function saveComment(sectionId) {
+            const commentText = document.getElementById(`comment-${sectionId}`).value.trim();
+            
+            if (!commentText) {
+                alert('Please enter a comment');
+                return;
+            }
+            
+            try {
+                await addFeedback(sectionId, null, commentText);
+                alert('Comment saved successfully!');
+                document.getElementById(`comment-${sectionId}`).value = '';
+            } catch (error) {
+                alert('Error saving comment: ' + error.message);
+            }
+        }
+
+        async function exportDocument() {
+            try {
+                await exportProject(projectId);
+            } catch (error) {
+                alert('Error exporting document: ' + error.message);
+            }
+        }
+
+        function goToDashboard() {
+            window.location.href = '/templates/dashboard.html';
+        }
+    </script>
+</body>
+</html>
